@@ -1,0 +1,17 @@
+node_modules/
+dist/
+lib/
+coverage/
+
+# Firebase
+.firebase/
+*-debug.log
+firebase-export-*/
+
+# Local environment and editor files
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode/
+.idea/
