@@ -1,0 +1,30 @@
+{
+  "name": "patient-roster",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "functions",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "firebase emulators:exec --only firestore --project demo-patient-roster \"npm run dev:apps\"",
+    "dev:memory": "cross-env DATA_STORE=memory npm run dev:apps",
+    "dev:apps": "concurrently -k -n api,web -c blue,green \"npm run dev -w functions\" \"npm run dev -w web\"",
+    "test": "vitest run",
+    "test:firestore": "firebase emulators:exec --only firestore --project demo-patient-roster \"vitest run functions/test/repository.test.ts\"",
+    "typecheck": "npm run typecheck --workspaces",
+    "build": "npm run build -w functions && npm run build -w web",
+    "seed": "npm run seed -w functions --",
+    "deploy": "npm run build && firebase deploy --only hosting,functions,firestore:rules"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
