@@ -56,7 +56,7 @@ describe("POST /api/patients", () => {
       .send({ firstName: "Ruby", lastName: "Castellano", status: "active" })
       .expect(400);
 
-    expect(response.body.error.fields.dateOfBirth).toMatch(/before marking this patient Active/);
+    expect(response.body.error.fields.dateOfBirth).toBe("Required to mark this patient Active");
   });
 
   it("ignores fields a client must not set", async () => {

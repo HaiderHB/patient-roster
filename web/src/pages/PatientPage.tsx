@@ -1,23 +1,28 @@
-import { ArrowLeft, Pencil } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ArrowLeftOutlined, EditOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Descriptions, Flex, Skeleton } from "antd";
 import { Link, useParams } from "react-router";
 import { describeMissing, formatAge, formatUsDate } from "@shared";
 import { ApiError } from "../api/client";
 import { usePatient } from "../api/patients";
-import { PatientFormPanel } from "../components/PatientFormPanel";
 import { Notice } from "../components/States";
 import { StatusMenu } from "../components/StatusMenu";
 import { StatusTimeline } from "../components/StatusTimeline";
-import { Button } from "../components/ui";
+import { usePatientPanel } from "../components/usePatientPanel";
 import { addressLines, fullName } from "../lib/format";
+
+const notEntered = <span className="muted">Not entered yet</span>;
 
 export function PatientPage() {
   const { id = "" } = useParams();
   const { data, isPending, isError, error, refetch } = usePatient(id);
-  const [panel, setPanel] = useState<{ wantsActive: boolean } | null>(null);
+  const { panel, openPanel } = usePatientPanel();
 
   if (isPending) {
-    return <div role="status" aria-label="Loading patient" className="h-64 animate-pulse rounded-xl bg-line/60" />;
+    return (
+      <div role="status" aria-label="Loading patient">
+        <Skeleton active paragraph={{ rows: 6 }} />
+      </div>
+    );
   }
   if (isError) {
     return error instanceof ApiError && error.status === 404 ? (
@@ -34,80 +39,78 @@ export function PatientPage() {
 
   return (
     <>
-      <Link to="/" className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
-        <ArrowLeft aria-hidden className="size-4" />
+      <Link to="/" className="back-link">
+        <ArrowLeftOutlined />
         All patients
       </Link>
 
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="patient-head">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{fullName(patient)}</h1>
-          <p className="mt-1 text-muted">
+          <h1 className="page-title">{fullName(patient)}</h1>
+          <div className="muted">
             {patient.dateOfBirth
               ? `Age ${formatAge(patient.dateOfBirth)}, born ${formatUsDate(patient.dateOfBirth)}`
               : "Date of birth not entered yet"}
-          </p>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          <StatusMenu patient={patient} onNeedsDetails={() => setPanel({ wantsActive: true })} />
-          <Button onClick={() => setPanel({ wantsActive: false })}>
-            <Pencil aria-hidden className="size-4" />
+        <Flex align="center" gap={12}>
+          <StatusMenu patient={patient} onNeedsDetails={(p) => openPanel(p, true)} />
+          <Button icon={<EditOutlined />} onClick={() => openPanel(patient)}>
             Edit
           </Button>
-        </div>
+        </Flex>
       </div>
 
       {missing && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-inquiry/40 bg-inquiry-soft px-5 py-3.5 text-inquiry-ink">
-          <p>This record needs a {missing} before the patient can be Active.</p>
-          <button
-            type="button"
-            onClick={() => setPanel({ wantsActive: false })}
-            className="font-semibold underline underline-offset-4"
-          >
-            Add details
-          </button>
-        </div>
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={`This record needs a ${missing} before the patient can be Active.`}
+          action={
+            <Button size="small" onClick={() => openPanel(patient)}>
+              Add details
+            </Button>
+          }
+        />
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <section aria-labelledby="details-heading" className="rounded-xl border border-line bg-surface p-6">
-          <h2 id="details-heading" className="mb-4 text-lg font-semibold">
-            Details
-          </h2>
-          <dl className="divide-y divide-line">
-            <Detail term="Legal name">{fullName(patient)}</Detail>
-            <Detail term="Date of birth">{patient.dateOfBirth ? formatUsDate(patient.dateOfBirth) : null}</Detail>
-            <Detail term="Address">
-              {address.length > 0 ? address.map((line) => <span key={line} className="block">{line}</span>) : null}
-            </Detail>
-          </dl>
-        </section>
+      <div className="patient-columns">
+        <Card size="small" title={<h2 className="card-title">Details</h2>}>
+          <Descriptions
+            column={1}
+            styles={{ label: { width: 140 } }}
+            items={[
+              { key: "name", label: "Legal name", children: fullName(patient) },
+              {
+                key: "dateOfBirth",
+                label: "Date of birth",
+                children: patient.dateOfBirth ? formatUsDate(patient.dateOfBirth) : notEntered,
+              },
+              {
+                key: "address",
+                label: "Address",
+                children:
+                  address.length > 0 ? (
+                    <div>
+                      {address.map((line) => (
+                        <div key={line}>{line}</div>
+                      ))}
+                    </div>
+                  ) : (
+                    notEntered
+                  ),
+              },
+            ]}
+          />
+        </Card>
 
-        <section aria-labelledby="history-heading" className="rounded-xl border border-line bg-surface p-6">
-          <h2 id="history-heading" className="mb-4 text-lg font-semibold">
-            Status history
-          </h2>
+        <Card size="small" title={<h2 className="card-title">Status history</h2>}>
           <StatusTimeline history={statusHistory} />
-        </section>
+        </Card>
       </div>
 
-      <PatientFormPanel
-        key={panel ? `open-${panel.wantsActive}` : "closed"}
-        open={panel !== null}
-        onClose={() => setPanel(null)}
-        patient={patient}
-        wantsActive={panel?.wantsActive}
-      />
+      {panel}
     </>
-  );
-}
-
-function Detail({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-1 py-3.5 sm:grid-cols-[10rem_1fr] sm:gap-4">
-      <dt className="text-sm text-muted sm:pt-0.5">{term}</dt>
-      <dd>{children ?? <span className="text-muted">Not entered yet</span>}</dd>
-    </div>
   );
 }

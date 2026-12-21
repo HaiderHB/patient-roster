@@ -82,12 +82,8 @@ const patientFields = z.object({
  */
 export const patientInputSchema = patientFields.superRefine((patient, ctx) => {
   if (patient.status !== "active") return;
-  for (const field of missingForActive(patient)) {
-    ctx.addIssue({
-      code: "custom",
-      path: field.path.split("."),
-      message: `Add the ${field.label} before marking this patient Active`,
-    });
+  for (const path of missingForActive(patient)) {
+    ctx.addIssue({ code: "custom", path: path.split("."), message: "Required to mark this patient Active" });
   }
 });
 
@@ -127,20 +123,20 @@ export function toPatientInput(patient: Patient): PatientInput {
 
 type Completeness = Pick<PatientInput, "dateOfBirth" | "address">;
 
-/** The fields still needed before this patient can be Active. */
-export function missingForActive(patient: Completeness): { path: string; label: string }[] {
-  const missing: { path: string; label: string }[] = [];
-  if (!patient.dateOfBirth) missing.push({ path: "dateOfBirth", label: "date of birth" });
-  if (!patient.address.line1) missing.push({ path: "address.line1", label: "street address" });
-  if (!patient.address.city) missing.push({ path: "address.city", label: "city" });
-  if (!patient.address.state) missing.push({ path: "address.state", label: "state" });
-  if (!patient.address.zip) missing.push({ path: "address.zip", label: "ZIP code" });
+/** Paths of the fields still needed before this patient can be Active, e.g. "address.zip". */
+export function missingForActive(patient: Completeness): string[] {
+  const missing: string[] = [];
+  if (!patient.dateOfBirth) missing.push("dateOfBirth");
+  if (!patient.address.line1) missing.push("address.line1");
+  if (!patient.address.city) missing.push("address.city");
+  if (!patient.address.state) missing.push("address.state");
+  if (!patient.address.zip) missing.push("address.zip");
   return missing;
 }
 
 /** A short phrase for the roster, e.g. "date of birth and address". Null when complete. */
 export function describeMissing(patient: Completeness): string | null {
-  const paths = missingForActive(patient).map((field) => field.path);
+  const paths = missingForActive(patient);
   const parts: string[] = [];
   if (paths.includes("dateOfBirth")) parts.push("date of birth");
   if (paths.some((path) => path.startsWith("address."))) parts.push("address");

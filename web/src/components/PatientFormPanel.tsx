@@ -1,7 +1,5 @@
-import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { toast } from "sonner";
+import { Alert, App, Button, Col, Drawer, Flex, Form, Input, Radio, Row, Select, type InputRef } from "antd";
+import { useId, useRef, useState, type ChangeEvent } from "react";
 import {
   formatAge,
   formatUsDate,
@@ -19,8 +17,6 @@ import {
 import { ApiError } from "../api/client";
 import { useSavePatient } from "../api/patients";
 import { changedFields, fullName } from "../lib/format";
-import { StatusDot } from "./StatusBadge";
-import { Button, inputClass } from "./ui";
 
 interface Props {
   open: boolean;
@@ -29,32 +25,6 @@ interface Props {
   patient?: Patient;
   /** Set when someone tried to mark an incomplete record Active: the form opens on what is missing. */
   wantsActive?: boolean;
-}
-
-/** The add and edit form, as a panel that slides in over the page. */
-export function PatientFormPanel({ open, onClose, patient, wantsActive }: Props) {
-  // A half-typed form should not vanish because of a stray click outside it.
-  const hasEdits = useRef(false);
-
-  return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/35 data-[state=open]:animate-fade-in" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          onInteractOutside={(event) => hasEdits.current && event.preventDefault()}
-          className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col bg-surface shadow-2xl shadow-ink/20 data-[state=open]:animate-sheet-in"
-        >
-          <PatientForm
-            patient={patient}
-            wantsActive={wantsActive}
-            onClose={onClose}
-            onEdit={(edited) => (hasEdits.current = edited)}
-          />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
 }
 
 /** What the inputs hold: plain strings, with the date as the person typed it. */
@@ -98,6 +68,9 @@ const BLANK: Values = {
   zip: "",
 };
 
+const STATUS_OPTIONS = STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }));
+const STATE_OPTIONS = US_STATES.map(([value, label]) => ({ value: value as string, label: label as string }));
+
 function valuesFrom(patient: Patient): Values {
   return {
     firstName: patient.firstName,
@@ -136,16 +109,19 @@ function check(values: Values): { input: PatientInput | null; errors: Record<str
   return { input: result.ok && !hasErrors ? result.value : null, errors };
 }
 
-interface FormProps {
-  patient?: Patient;
-  wantsActive?: boolean;
-  onClose: () => void;
-  onEdit: (edited: boolean) => void;
-}
-
-function PatientForm({ patient, wantsActive, onClose, onEdit }: FormProps) {
+/**
+ * The add and edit form, in a drawer over the page.
+ *
+ * The form keeps its own state and validates with the shared rules, the same
+ * ones the API applies. Ant Design's Form is used for layout and error display
+ * only. Give the panel a new `key` each time it opens so it starts clean
+ * (usePatientPanel does this).
+ */
+export function PatientFormPanel({ open, onClose, patient, wantsActive }: Props) {
   const formId = useId();
-  const formRef = useRef<HTMLFormElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const firstFieldRef = useRef<InputRef>(null);
+  const { message } = App.useApp();
   const save = useSavePatient();
 
   const [values, setValues] = useState<Values>(() => {
@@ -157,26 +133,24 @@ function PatientForm({ patient, wantsActive, onClose, onEdit }: FormProps) {
   const [showAllErrors, setShowAllErrors] = useState(Boolean(wantsActive));
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [hasEdits, setHasEdits] = useState(false);
 
   const { input, errors } = check(values);
   const typedDob = parseUsDate(values.dateOfBirth);
   const age = typedDob && typedDob <= todayIso() ? formatAge(typedDob) : null;
 
   const focusFirstError = () =>
-    requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
-
-  useEffect(() => {
-    onEdit(false);
-    if (wantsActive) focusFirstError();
-    // Runs once, when the panel opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    requestAnimationFrame(() =>
+      bodyRef.current?.querySelector<HTMLElement>(".ant-form-item-has-error input")?.focus(),
+    );
 
   function set(name: keyof Values, value: string) {
     setValues((current) => ({ ...current, [name]: value }));
     setServerErrors(({ [ERROR_PATH[name]]: _cleared, ...rest }) => rest);
-    onEdit(true);
+    setHasEdits(true);
   }
+
+  const touch = (name: keyof Values) => setTouched((current) => new Set(current).add(name));
 
   function errorFor(name: keyof Values): string | undefined {
     const path = ERROR_PATH[name];
@@ -184,23 +158,25 @@ function PatientForm({ patient, wantsActive, onClose, onEdit }: FormProps) {
     return showAllErrors || touched.has(name) ? errors[path] : undefined;
   }
 
-  /** The props every text input and select shares: value, handlers and error wiring. */
-  function bind(name: keyof Values) {
-    const id = `${formId}-${name}`;
+  /** Props for the Form.Item around a field: which input the label is for, and the error under it. */
+  function item(name: keyof Values) {
     const error = errorFor(name);
+    return { htmlFor: `${formId}-${name}`, validateStatus: error ? ("error" as const) : undefined, help: error };
+  }
+
+  /** Props for a text input: its value, handlers and id. */
+  function text(name: keyof Values) {
     return {
-      id,
-      name,
+      id: `${formId}-${name}`,
       value: values[name],
-      onChange: (event: { target: { value: string } }) => set(name, event.target.value),
-      onBlur: () => setTouched((current) => new Set(current).add(name)),
-      "aria-invalid": error ? (true as const) : undefined,
-      "aria-describedby": error ? `${id}-error` : undefined,
+      onChange: (event: ChangeEvent<HTMLInputElement>) => set(name, event.target.value),
+      onBlur: () => touch(name),
+      "aria-invalid": errorFor(name) ? (true as const) : undefined,
+      autoComplete: "off",
     };
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  function handleSubmit() {
     setShowAllErrors(true);
     setFormError(null);
     if (!input) {
@@ -219,7 +195,7 @@ function PatientForm({ patient, wantsActive, onClose, onEdit }: FormProps) {
       { id: patient?.id, changes },
       {
         onSuccess: (saved) => {
-          toast.success(patient ? "Changes saved" : `${fullName(saved)} added`);
+          message.success(patient ? "Changes saved" : `${fullName(saved)} added`);
           onClose();
         },
         onError: (error) => {
@@ -235,155 +211,137 @@ function PatientForm({ patient, wantsActive, onClose, onEdit }: FormProps) {
   }
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
-        <div>
-          <Dialog.Title className="text-xl font-semibold tracking-tight">
-            {patient ? `Edit ${fullName(patient)}` : "Add a patient"}
-          </Dialog.Title>
-          <p className="mt-1 text-sm text-muted">
+    <Drawer
+      open={open}
+      onClose={onClose}
+      size={600}
+      title={patient ? `Edit ${fullName(patient)}` : "Add a patient"}
+      // A half-typed form should not vanish because of a stray click outside it.
+      mask={{ closable: !hasEdits }}
+      afterOpenChange={(opened) => {
+        if (opened) wantsActive ? focusFirstError() : firstFieldRef.current?.focus();
+      }}
+      footer={
+        <Flex justify="end" gap={8}>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="primary" htmlType="submit" form={formId} loading={save.isPending}>
+            {patient ? "Save changes" : "Add patient"}
+          </Button>
+        </Flex>
+      }
+    >
+      <div ref={bodyRef}>
+        <Form id={formId} layout="vertical" requiredMark={false} onFinish={handleSubmit}>
+          <p className="form-hint">
             {wantsActive
               ? "Fill in what is missing to mark this patient Active."
               : "An inquiry only needs a name. The rest is required before a patient can be Active."}
           </p>
-        </div>
-        <Dialog.Close className="rounded-md p-1.5 text-muted hover:bg-ground hover:text-ink" aria-label="Close">
-          <X className="size-5" />
-        </Dialog.Close>
-      </header>
+          {formError && <Alert type="error" showIcon title={formError} style={{ marginBottom: 16 }} />}
 
-      <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-6 py-6">
-        <fieldset>
-          <legend className="font-semibold">Legal name</legend>
-          <p className="mb-3 text-sm text-muted">As written on the insurance card. Insurers match claims on it.</p>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="First" {...fieldProps("firstName")}>
-              <input {...bind("firstName")} className={inputClass} autoFocus={!wantsActive} autoComplete="off" spellCheck={false} />
-            </Field>
-            <Field label="Middle" optional {...fieldProps("middleName")}>
-              <input {...bind("middleName")} className={inputClass} autoComplete="off" spellCheck={false} />
-            </Field>
-            <Field label="Last" {...fieldProps("lastName")}>
-              <input {...bind("lastName")} className={inputClass} autoComplete="off" spellCheck={false} />
-            </Field>
-          </div>
-        </fieldset>
+          <fieldset className="form-section">
+            <legend className="form-section-title">Legal name</legend>
+            <p className="form-hint">As written on the insurance card. Insurers match claims on it.</p>
+            <Row gutter={12}>
+              <Col xs={24} sm={8}>
+                <Form.Item label="First" {...item("firstName")}>
+                  <Input ref={firstFieldRef} {...text("firstName")} spellCheck={false} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} sm={8}>
+                <Form.Item label={<OptionalLabel>Middle</OptionalLabel>} {...item("middleName")}>
+                  <Input {...text("middleName")} spellCheck={false} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} sm={8}>
+                <Form.Item label="Last" {...item("lastName")}>
+                  <Input {...text("lastName")} spellCheck={false} />
+                </Form.Item>
+              </Col>
+            </Row>
+          </fieldset>
 
-        <Field label="Date of birth" hint={age ? `Age ${age}` : undefined} {...fieldProps("dateOfBirth")}>
-          <input
-            {...bind("dateOfBirth")}
-            onBlur={() => {
-              // Tidy what was typed (4/9/2019 becomes 04/09/2019) once the field is left.
-              if (typedDob) set("dateOfBirth", formatUsDate(typedDob));
-              setTouched((current) => new Set(current).add("dateOfBirth"));
-            }}
-            className={`${inputClass} max-w-44 tabular-nums`}
-            placeholder="MM/DD/YYYY"
-            inputMode="numeric"
-            autoComplete="off"
-          />
-        </Field>
+          <Form.Item label="Date of birth" extra={age ? `Age ${age}` : undefined} {...item("dateOfBirth")}>
+            <Input
+              {...text("dateOfBirth")}
+              onBlur={() => {
+                // Tidy what was typed (4/9/2019 becomes 04/09/2019) once the field is left.
+                if (typedDob) set("dateOfBirth", formatUsDate(typedDob));
+                touch("dateOfBirth");
+              }}
+              className="tabular"
+              style={{ maxWidth: 180 }}
+              placeholder="MM/DD/YYYY"
+              inputMode="numeric"
+            />
+          </Form.Item>
 
-        <fieldset>
-          <legend className="mb-2 font-semibold">Status</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {STATUSES.map((status) => (
-              <label
-                key={status}
-                className="flex cursor-pointer items-center gap-2 rounded-md border border-line-strong px-3 py-2.5 text-sm font-medium has-[:checked]:border-ink has-[:checked]:bg-ground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
-              >
-                <input
-                  type="radio"
-                  name="status"
-                  value={status}
-                  checked={values.status === status}
-                  onChange={() => set("status", status)}
-                  className="sr-only"
-                />
-                <StatusDot status={status} />
-                {STATUS_LABELS[status]}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+          <fieldset className="form-section">
+            <legend className="form-section-title" style={{ marginBottom: 8 }}>
+              Status
+            </legend>
+            <Radio.Group
+              optionType="button"
+              buttonStyle="solid"
+              options={STATUS_OPTIONS}
+              value={values.status}
+              onChange={(event) => set("status", event.target.value)}
+            />
+          </fieldset>
 
-        <fieldset>
-          <legend className="mb-3 font-semibold">Address</legend>
-          <div className="grid gap-4 sm:grid-cols-6">
-            <Field label="Street" className="sm:col-span-6" {...fieldProps("line1")}>
-              <input {...bind("line1")} className={inputClass} autoComplete="off" />
-            </Field>
-            <Field label="Apartment or unit" optional className="sm:col-span-6" {...fieldProps("line2")}>
-              <input {...bind("line2")} className={inputClass} autoComplete="off" />
-            </Field>
-            <Field label="City" className="sm:col-span-3" {...fieldProps("city")}>
-              <input {...bind("city")} className={inputClass} autoComplete="off" />
-            </Field>
-            <Field label="State" className="sm:col-span-2" {...fieldProps("state")}>
-              <select {...bind("state")} className={inputClass}>
-                <option value="">Select</option>
-                {US_STATES.map(([code, name]) => (
-                  <option key={code} value={code}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="ZIP" className="sm:col-span-1" {...fieldProps("zip")}>
-              <input {...bind("zip")} className={`${inputClass} tabular-nums`} inputMode="numeric" maxLength={10} autoComplete="off" />
-            </Field>
-          </div>
-        </fieldset>
+          <fieldset className="form-section">
+            <legend className="form-section-title" style={{ marginBottom: 8 }}>
+              Address
+            </legend>
+            <Form.Item label="Street" {...item("line1")}>
+              <Input {...text("line1")} />
+            </Form.Item>
+            <Form.Item label={<OptionalLabel>Apartment or unit</OptionalLabel>} {...item("line2")}>
+              <Input {...text("line2")} />
+            </Form.Item>
+            <Row gutter={12}>
+              <Col xs={24} sm={10}>
+                <Form.Item label="City" {...item("city")}>
+                  <Input {...text("city")} />
+                </Form.Item>
+              </Col>
+              <Col xs={14} sm={8}>
+                <Form.Item label="State" {...item("state")}>
+                  <Select
+                    id={`${formId}-state`}
+                    style={{ width: "100%" }}
+                    placeholder="Select"
+                    allowClear
+                    options={STATE_OPTIONS}
+                    value={values.state || undefined}
+                    onChange={(value?: string) => set("state", value ?? "")}
+                    onBlur={() => touch("state")}
+                    // Typing "NJ" or "New Jersey" both find the state.
+                    showSearch={{
+                      filterOption: (typed, option) =>
+                        `${option?.label} ${option?.value}`.toLowerCase().includes(typed.toLowerCase()),
+                    }}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={10} sm={6}>
+                <Form.Item label="ZIP" {...item("zip")}>
+                  <Input {...text("zip")} className="tabular" inputMode="numeric" maxLength={10} />
+                </Form.Item>
+              </Col>
+            </Row>
+          </fieldset>
+        </Form>
       </div>
-
-      <footer className="flex items-center justify-end gap-3 border-t border-line px-6 py-4">
-        {formError && (
-          <p role="alert" className="mr-auto text-sm text-danger">
-            {formError}
-          </p>
-        )}
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" disabled={save.isPending}>
-          {save.isPending ? "Saving" : patient ? "Save changes" : "Add patient"}
-        </Button>
-      </footer>
-    </form>
+    </Drawer>
   );
-
-  /** Label wiring for a Field, matching the ids that bind() gives the input. */
-  function fieldProps(name: keyof Values) {
-    return { htmlFor: `${formId}-${name}`, error: errorFor(name) };
-  }
 }
 
-interface FieldProps {
-  label: string;
-  htmlFor: string;
-  error?: string;
-  hint?: string;
-  optional?: boolean;
-  className?: string;
-  children: ReactNode;
-}
-
-/** A label, its input, and the error or hint underneath. */
-function Field({ label, htmlFor, error, hint, optional, className = "", children }: FieldProps) {
+function OptionalLabel({ children }: { children: string }) {
   return (
-    <div className={className}>
-      <label htmlFor={htmlFor} className="mb-1.5 flex items-baseline justify-between gap-2 text-sm font-medium">
-        {label}
-        {optional && <span className="font-normal text-muted">Optional</span>}
-      </label>
+    <>
       {children}
-      {error ? (
-        <p id={`${htmlFor}-error`} className="mt-1.5 text-sm text-danger">
-          {error}
-        </p>
-      ) : (
-        hint && <p className="mt-1.5 text-sm text-muted">{hint}</p>
-      )}
-    </div>
+      <span className="label-optional">Optional</span>
+    </>
   );
 }

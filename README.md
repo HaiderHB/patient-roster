@@ -23,7 +23,7 @@ Open http://localhost:5173.
 
 ```bash
 npm run dev             # the same, on the Firestore emulator (Firebase CLI + a recent JDK)
-npm test                # 65 tests
+npm test                # 69 tests
 npm run test:firestore  # repository tests against the Firestore emulator
 ```
 
@@ -45,7 +45,7 @@ numbered at the end.
 
 | Decision | Why |
 |---|---|
-| **Status is the organising idea.** The filter is drawn as the path a family takes, with a count at each stage. Rows show days in the current status, and Inquiry and Onboarding list the longest-waiting first. | The question a practice keeps asking is where each family stands. Intake is where families are lost, and many practices track it in a spreadsheet or from memory [1][2]. |
+| **Status is the organising idea.** The filter is a card per stage, in the order a family moves through them, with a count and the longest wait. Rows show days in the current status, and Inquiry and Onboarding list the longest-waiting first. | The question a practice keeps asking is where each family stands. Intake is where families are lost, and many practices track it in a spreadsheet or from memory [1][2]. |
 | **An inquiry needs only a name. Active needs a complete record.** Rows that are still incomplete say what is missing. | First contact is a phone call, an email or a web form [3][4], and rarely includes a date of birth and a full address. Requiring everything up front sends the provider back to a notebook. |
 | **Date of birth is typed, and the age appears as you type.** | Scrolling a calendar back seven years is slow, and reviewers of existing ABA tools ask to type dates instead [5]. The age makes a wrong year obvious. |
 | **"Legal name, as written on the insurance card." Nothing typed is reformatted.** | Insurers reject claims when the name or date of birth differs from their records [6][7]. In one 2026 survey, 43% of providers tied at least 5% of their denials to intake data [8]. |
@@ -58,6 +58,7 @@ numbered at the end.
 | **Patient names stay out of URLs, caches and logs.** The search text is not in the address bar, API responses are `no-store`, and request bodies are never logged. | URLs end up in browser history and server logs. |
 | **The browser never talks to Firestore.** Security rules deny everything; all access goes through the API. | The brief asks for frontend, API, database. It also keeps the rules in one place. |
 | **React, TypeScript, Node and Firestore on Firebase.** | It is the stack in the job description. |
+| **Ant Design, an orange primary, a top bar and an icon rail.** | The look follows Finni's Mission Control as shown on the providers page [11], so the app reads as part of the tools a provider already uses. Those screenshots show what look like Ant Design components, so I used that library instead of styling my own. Status tag text is a shade darker than Ant Design's presets, to keep small labels readable. |
 
 ## Where patients come from
 
@@ -107,7 +108,7 @@ functions/  Express API on Cloud Functions
   services/       the patient rules
   repositories/   storage: Firestore, and an in-memory one for tests
   seed/           fictional demo patients
-web/        React app, served by Firebase Hosting (which forwards /api to the function)
+web/        React app on Ant Design, served by Firebase Hosting (which forwards /api to the function)
 docs/SPEC.md   The plan, written before the code
 ```
 
@@ -115,9 +116,9 @@ Good places to start reading: `shared/src/patient.ts` (the rules),
 `functions/src/services/patientService.ts` (how an update is merged and
 checked), `web/src/pages/RosterPage.tsx` (the main screen).
 
-**Tests.** 65 in total: the shared rules and date maths (38), the API over HTTP
+**Tests.** 69 in total: the shared rules and date maths (38), the API over HTTP
 (15), one set of repository expectations run against both stores (the Firestore
-run uses the emulator, locally and in CI), and the web helpers (7).
+run uses the emulator, locally and in CI), and the web helpers (11).
 
 ## Sources
 

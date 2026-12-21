@@ -79,7 +79,7 @@ describe("an active patient", () => {
       "address.zip",
       "dateOfBirth",
     ]);
-    expect(errors.dateOfBirth).toBe("Add the date of birth before marking this patient Active");
+    expect(errors.dateOfBirth).toBe("Required to mark this patient Active");
   });
 
   it("never requires an apartment or unit", () => {
