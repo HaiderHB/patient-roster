@@ -66,7 +66,7 @@ export function PatientPage() {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          title={`This record needs a ${missing} before the patient can be Active.`}
+          title={`Add the patient's ${missing} before marking them Active.`}
           action={
             <Button size="small" onClick={() => openPanel(patient)}>
               Add details
