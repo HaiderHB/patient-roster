@@ -16,8 +16,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <span aria-hidden className="topbar-divider" />
         <span className="practice">
-          <span className="practice-state">NJ</span>
-          Demo practice
+          <span className="practice-state">NJ</span> Demo practice
         </span>
         <span className="topbar-right">
           <span className="env">Demo data</span>

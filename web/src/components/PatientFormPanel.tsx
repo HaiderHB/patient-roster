@@ -123,6 +123,9 @@ export function PatientFormPanel({ open, onClose, patient, wantsActive }: Props)
   const firstFieldRef = useRef<InputRef>(null);
   const { message } = App.useApp();
   const save = useSavePatient();
+  // One panel saves once. This is set the moment a save starts and cleared only if it fails: a second
+  // Enter can arrive before the button shows as busy, or while the saved panel is still sliding away.
+  const saving = useRef(false);
 
   const [values, setValues] = useState<Values>(() => {
     const initial = patient ? valuesFrom(patient) : BLANK;
@@ -134,6 +137,8 @@ export function PatientFormPanel({ open, onClose, patient, wantsActive }: Props)
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [hasEdits, setHasEdits] = useState(false);
+  // False while the panel slides in, so the second click of a double-click on the button that opened it is ignored.
+  const [settled, setSettled] = useState(false);
 
   const { input, errors } = check(values);
   const typedDob = parseUsDate(values.dateOfBirth);
@@ -177,6 +182,7 @@ export function PatientFormPanel({ open, onClose, patient, wantsActive }: Props)
   }
 
   function handleSubmit() {
+    if (saving.current) return;
     setShowAllErrors(true);
     setFormError(null);
     if (!input) {
@@ -191,6 +197,7 @@ export function PatientFormPanel({ open, onClose, patient, wantsActive }: Props)
       return;
     }
 
+    saving.current = true;
     save.mutate(
       { id: patient?.id, changes },
       {
@@ -199,6 +206,7 @@ export function PatientFormPanel({ open, onClose, patient, wantsActive }: Props)
           onClose();
         },
         onError: (error) => {
+          saving.current = false;
           if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
             setServerErrors(error.fields);
             focusFirstError();
@@ -216,9 +224,11 @@ export function PatientFormPanel({ open, onClose, patient, wantsActive }: Props)
       onClose={onClose}
       size={600}
       title={patient ? `Edit ${fullName(patient)}` : "Add a patient"}
-      // A half-typed form should not vanish because of a stray click outside it.
-      mask={{ closable: !hasEdits }}
+      // A half-typed form should not vanish because of a stray click outside it or a stray Escape.
+      mask={{ closable: settled && !hasEdits }}
+      keyboard={!hasEdits}
       afterOpenChange={(opened) => {
+        setSettled(opened);
         if (opened) wantsActive ? focusFirstError() : firstFieldRef.current?.focus();
       }}
       footer={

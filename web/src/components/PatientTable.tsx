@@ -41,6 +41,7 @@ export function PatientTable({ patients, sort, onSortChange, onNeedsDetails }: P
     {
       key: "name",
       title: "Name",
+      className: "cell-wrap",
       sorter: byName,
       sortOrder: orderOf("name"),
       render: (_, patient) => <NameCell patient={patient} onNeedsDetails={onNeedsDetails} />,
@@ -81,6 +82,7 @@ export function PatientTable({ patients, sort, onSortChange, onNeedsDetails }: P
     {
       key: "city",
       title: "City",
+      className: "cell-wrap",
       responsive: ["lg"],
       render: (_, patient) => cityAndState(patient.address) ?? <NotEntered />,
     },

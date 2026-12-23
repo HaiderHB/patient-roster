@@ -3,11 +3,12 @@ import type { Status } from "@shared";
 
 /**
  * Colours per status, from Ant Design's gold, blue, green and grey palettes.
- * Colour means status and nothing else in this app. The text shades are a step
- * darker than Ant Design's preset tags so small labels stay readable.
+ * Colour means status and nothing else in this app. The text shades are darker
+ * than Ant Design's preset tags, so each small label has at least 4.5:1
+ * contrast against its own background.
  */
 export const STATUS_TAG_STYLE: Record<Status, CSSProperties> = {
-  inquiry: { color: "#ad6800", background: "#fffbe6", borderColor: "#ffe58f" },
+  inquiry: { color: "#874d00", background: "#fffbe6", borderColor: "#ffe58f" },
   onboarding: { color: "#0958d9", background: "#e6f4ff", borderColor: "#91caff" },
   active: { color: "#237804", background: "#f6ffed", borderColor: "#b7eb8f" },
   churned: { color: "#434343", background: "#fafafa", borderColor: "#d9d9d9" },

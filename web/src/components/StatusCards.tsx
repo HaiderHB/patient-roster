@@ -5,7 +5,8 @@ import type { RosterSummary } from "../lib/roster";
 import { STATUS_DOT_COLOR } from "../lib/status";
 
 interface Props {
-  summary: RosterSummary;
+  /** Null until the roster has loaded, so the cards never say "0" or "nobody waiting" about data that is not there. */
+  summary: RosterSummary | null;
   selected: Status | null;
 }
 
@@ -31,11 +32,12 @@ export function StatusCards({ summary, selected }: Props) {
       <StatCard
         to="/"
         label="All patients"
-        count={summary.total}
+        count={summary?.total}
         note={
-          summary.needDetails === 0
+          summary &&
+          (summary.needDetails === 0
             ? "Every incoming record is complete"
-            : `${plural(summary.needDetails, "record needs", "records need")} details`
+            : `${plural(summary.needDetails, "record needs", "records need")} details`)
         }
         selected={selected === null}
       />
@@ -45,8 +47,8 @@ export function StatusCards({ summary, selected }: Props) {
           to={`/?status=${status}`}
           status={status}
           label={STATUS_LABELS[status]}
-          count={summary.counts[status]}
-          note={noteFor(status, summary)}
+          count={summary?.counts[status]}
+          note={summary && noteFor(status, summary)}
           selected={selected === status}
         />
       ))}
@@ -57,8 +59,8 @@ export function StatusCards({ summary, selected }: Props) {
 interface StatCardProps {
   to: string;
   label: string;
-  count: number;
-  note: string;
+  count: number | undefined;
+  note: string | null;
   selected: boolean;
   status?: Status;
 }
@@ -70,8 +72,9 @@ function StatCard({ to, label, count, note, selected, status }: StatCardProps) {
         {status && <span aria-hidden className="dot" style={{ background: STATUS_DOT_COLOR[status] }} />}
         {label}
       </span>
-      <span className="stat-value">{count}</span>
-      <span className="stat-note">{note}</span>
+      {/* While loading, a dash and an empty line hold the space so the cards do not jump when the roster arrives. */}
+      <span className="stat-value">{count ?? <span aria-hidden>&ndash;</span>}</span>
+      <span className="stat-note">{note ?? "\u00a0"}</span>
     </Link>
   );
 }

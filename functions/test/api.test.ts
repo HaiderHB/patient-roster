@@ -1,3 +1,4 @@
+import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
@@ -74,6 +75,35 @@ describe("POST /api/patients", () => {
       .expect(400);
 
     expect(response.body.error.code).toBe("bad_request");
+  });
+
+  it("answers 413 to a body far larger than a patient", async () => {
+    const response = await api
+      .post("/api/patients")
+      .send({ ...leo, notes: "x".repeat(30_000) })
+      .expect(413);
+
+    expect(response.body.error.code).toBe("too_large");
+  });
+
+  it("keeps that limit when the platform has already parsed the body, as Cloud Functions does", async () => {
+    const platform = express();
+    platform.use(
+      express.json({
+        limit: "10mb",
+        verify: (req, _res, buffer) => {
+          (req as { rawBody?: Buffer }).rawBody = buffer;
+        },
+      }),
+    );
+    platform.use(createApp({ repo: createMemoryPatientRepository() }));
+
+    const response = await request(platform)
+      .post("/api/patients")
+      .send({ ...leo, notes: "x".repeat(30_000) })
+      .expect(413);
+
+    expect(response.body.error.code).toBe("too_large");
   });
 });
 

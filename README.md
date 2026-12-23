@@ -23,7 +23,7 @@ Open http://localhost:5173.
 
 ```bash
 npm run dev             # the same, on the Firestore emulator (Firebase CLI + a recent JDK)
-npm test                # 69 tests
+npm test                # 71 tests
 npm run test:firestore  # repository tests against the Firestore emulator
 ```
 
@@ -58,7 +58,7 @@ numbered at the end.
 | **Patient names stay out of URLs, caches and logs.** The search text is not in the address bar, API responses are `no-store`, and request bodies are never logged. | URLs end up in browser history and server logs. |
 | **The browser never talks to Firestore.** Security rules deny everything; all access goes through the API. | The brief asks for frontend, API, database. It also keeps the rules in one place. |
 | **React, TypeScript, Node and Firestore on Firebase.** | It is the stack in the job description. |
-| **Ant Design, an orange primary, a top bar and an icon rail.** | The look follows Finni's Mission Control as shown on the providers page [11], so the app reads as part of the tools a provider already uses. Those screenshots show what look like Ant Design components, so I used that library instead of styling my own. Status tag text is a shade darker than Ant Design's presets, to keep small labels readable. |
+| **Ant Design, an orange primary, a top bar and an icon rail.** | The look follows Finni's Mission Control as shown on the providers page [11], so the app reads as part of the tools a provider already uses. Those screenshots show what look like Ant Design components, so I used that library instead of styling my own. Status tags, field labels, placeholders and error text are darker than Ant Design's presets, so they meet the WCAG AA contrast ratio. White text on the orange does not (2.9:1): I kept the brand colour, and would settle that with a designer. |
 
 ## Where patients come from
 
@@ -98,6 +98,7 @@ That shaped what I built and what I left out:
 | Audit log of who viewed and changed what | The same moment: it is required for real health data. |
 | Duplicate detection | Once two people add patients. It should warn, not block: twins share a surname, birthday and address. |
 | Browser end-to-end tests | Before a second person works on the UI. Today it is checked by hand at desktop and phone widths. |
+| The API's own error shape for malformed JSON in production | Once other clients call the API. Cloud Functions parses the body before the app runs and answers malformed JSON itself with a plain 400. The same Express app on Cloud Run would answer it in the API's shape, as it does locally and in the tests. |
 
 ## How it is built
 
@@ -116,8 +117,8 @@ Good places to start reading: `shared/src/patient.ts` (the rules),
 `functions/src/services/patientService.ts` (how an update is merged and
 checked), `web/src/pages/RosterPage.tsx` (the main screen).
 
-**Tests.** 69 in total: the shared rules and date maths (38), the API over HTTP
-(15), one set of repository expectations run against both stores (the Firestore
+**Tests.** 71 in total: the shared rules and date maths (38), the API over HTTP
+(17), one set of repository expectations run against both stores (the Firestore
 run uses the emulator, locally and in CI), and the web helpers (11).
 
 ## Sources

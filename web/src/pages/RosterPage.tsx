@@ -31,7 +31,7 @@ export function RosterPage() {
   const [chosenSort, setChosenSort] = useState<RosterSort | null>(null);
   const sort = chosenSort ?? (selected === "inquiry" || selected === "onboarding" ? LONGEST_WAITING : BY_NAME);
 
-  const summary = useMemo(() => summarizeRoster(patients ?? []), [patients]);
+  const summary = useMemo(() => (patients ? summarizeRoster(patients) : null), [patients]);
   const visible = useMemo(
     () => (patients ?? []).filter((patient) => (!selected || patient.status === selected) && matchesSearch(patient, query)),
     [patients, selected, query],

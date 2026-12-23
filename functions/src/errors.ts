@@ -18,6 +18,8 @@ export const notFound = () => new HttpError(404, "not_found", "Patient not found
 export const validationFailed = (fields: Record<string, string>) =>
   new HttpError(400, "validation_failed", "Some fields need attention", fields);
 
+export const tooLarge = () => new HttpError(413, "too_large", "The request body is too large");
+
 /** Every error leaves the API in one shape: { error: { code, message, fields? } }. */
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) {
@@ -28,7 +30,8 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   // express.json() failures: malformed JSON (400) or a body over the size limit (413).
   const status = (err as { status?: number }).status;
   if ((err as { type?: string }).type && status && status >= 400 && status < 500) {
-    res.status(status).json({ error: { code: "bad_request", message: "The request body could not be read" } });
+    const { code, message } = status === 413 ? tooLarge() : { code: "bad_request", message: "The request body could not be read" };
+    res.status(status).json({ error: { code, message } });
     return;
   }
 

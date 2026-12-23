@@ -1,9 +1,12 @@
 import express, { type Express } from "express";
 import { rateLimit } from "express-rate-limit";
-import { errorHandler, HttpError } from "./errors";
+import { errorHandler, HttpError, tooLarge } from "./errors";
 import type { PatientRepository } from "./repositories/patientRepository";
 import { patientRoutes } from "./routes/patients";
 import { createPatientService } from "./services/patientService";
+
+/** A patient is a handful of short fields, so a request far larger than that is not one. */
+const MAX_BODY_BYTES = 20 * 1024;
 
 export interface AppOptions {
   repo: PatientRepository;
@@ -33,7 +36,13 @@ export function createApp({ repo, clock, rateLimitPerMinute }: AppOptions): Expr
     );
   }
 
-  app.use(express.json({ limit: "20kb" }));
+  // On Cloud Functions the platform reads and parses the body before this app
+  // runs, so express.json's own limit never applies there. Check the size here too.
+  app.use((req, _res, next) => {
+    const received = (req as { rawBody?: Buffer }).rawBody?.length ?? Number(req.headers["content-length"] ?? 0);
+    next(received > MAX_BODY_BYTES ? tooLarge() : undefined);
+  });
+  app.use(express.json({ limit: MAX_BODY_BYTES }));
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true });

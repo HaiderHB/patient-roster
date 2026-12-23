@@ -47,8 +47,10 @@ button:focus-visible {
   color: var(--muted);
 }
 
+/* Numbers and dates: digits line up, and a value never breaks across two lines. */
 .tabular {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .sr-only {
@@ -100,7 +102,7 @@ button:focus-visible {
 }
 
 .practice-state {
-  margin-right: 6px;
+  margin-right: 2px;
   color: var(--muted);
   font-size: 11px;
 }
@@ -168,6 +170,21 @@ button:focus-visible {
   margin: 0;
   font-size: 18px;
   font-weight: 600;
+}
+
+/*
+ * A name or a city typed as one very long word wraps instead of pushing the page sideways.
+ * The table cell needs the longer selector to outrank Ant Design's own wrapping rule.
+ */
+.page-title,
+.name-link,
+.cell-sub,
+.ant-table-wrapper .ant-table-tbody > tr > td.cell-wrap,
+.notice,
+.ant-drawer-title,
+.ant-descriptions-item-content,
+.ant-message-notice-content {
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Roster ---------- */
@@ -252,6 +269,12 @@ button:focus-visible {
   text-decoration: underline;
 }
 
+/* Ant Design gives a sortable column header no visible keyboard focus. */
+.ant-table-wrapper .ant-table-thead th.ant-table-column-has-sorters:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+
 .cell-sub {
   color: var(--muted);
   font-size: 12px;
@@ -284,6 +307,12 @@ button:focus-visible {
 .status-caret {
   margin-left: 4px;
   font-size: 9px;
+}
+
+/* The current status in the menu is marked by its tint and its weight. Orange text on that tint is too faint. */
+.ant-dropdown .ant-dropdown-menu li.ant-dropdown-menu-item-selected {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .link-button {
